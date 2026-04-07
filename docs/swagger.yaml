@@ -1,0 +1,864 @@
+basePath: /api/v1
+definitions:
+  controllers.AuthInput:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    required:
+    - password
+    - username
+    type: object
+  controllers.DeleteMatchInput:
+    properties:
+      id_reason:
+        type: integer
+    required:
+    - id_reason
+    type: object
+  controllers.DeletePlayerInput:
+    properties:
+      id_reason:
+        type: integer
+    required:
+    - id_reason
+    type: object
+  controllers.DeleteTeamInput:
+    properties:
+      id_reason:
+        type: integer
+    required:
+    - id_reason
+    type: object
+  controllers.GoalInput:
+    properties:
+      minute:
+        minimum: 1
+        type: integer
+      player_id:
+        type: integer
+    required:
+    - minute
+    - player_id
+    type: object
+  controllers.MatchResultInput:
+    properties:
+      away_score:
+        type: integer
+      goals:
+        items:
+          $ref: '#/definitions/controllers.GoalInput'
+        type: array
+      home_score:
+        type: integer
+    type: object
+  models.Match:
+    type: object
+  models.Player:
+    type: object
+  models.PlayerPosition:
+    properties:
+      id:
+        type: integer
+      position:
+        type: string
+    type: object
+  models.PlayerReasonDelete:
+    properties:
+      id:
+        type: integer
+      reason:
+        type: string
+    type: object
+  models.Team:
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: support@xyzfootball.com
+    name: API Support
+  description: REST API untuk manajemen tim sepak bola amatir.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: http://swagger.io/terms/
+  title: XYZ Football API
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Endpoint untuk login dan mendapatkan JWT Token
+      parameters:
+      - description: Username & Password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.AuthInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Login Admin
+      tags:
+      - Authentication
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Endpoint untuk membuat akun admin baru yang akan digunakan untuk
+        login
+      parameters:
+      - description: Username & Password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.AuthInput'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Mendaftarkan Akun Admin Baru
+      tags:
+      - Authentication
+  /matches:
+    get:
+      consumes:
+      - application/json
+      description: Endpoint untuk mengambil semua jadwal pertandingan beserta filter
+        dan pagination
+      parameters:
+      - description: Page number
+        in: query
+        name: page
+        type: integer
+      - description: Limit per page
+        in: query
+        name: limit
+        type: integer
+      - description: 'Filter berdasarkan ID Status (misal: 1 atau 2)'
+        in: query
+        name: status_id
+        type: integer
+      - description: Filter berdasarkan tanggal pertandingan (YYYY-MM-DD)
+        in: query
+        name: date
+        type: string
+      - description: Filter berdasarkan ID Tim (Home atau Away)
+        in: query
+        name: team_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mengambil Jadwal Pertandingan
+      tags:
+      - Matches
+    post:
+      consumes:
+      - application/json
+      description: Endpoint untuk membuat jadwal pertandingan antara dua tim
+      parameters:
+      - description: Data Jadwal Pertandingan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.Match'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Menjadwalkan Pertandingan Baru
+      tags:
+      - Matches
+  /matches/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Endpoint untuk menghapus jadwal pertandingan (soft delete) dengan
+        menyertakan alasan
+      parameters:
+      - description: Match ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Alasan Penghapusan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.DeleteMatchInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Membatalkan/Menghapus Pertandingan
+      tags:
+      - Matches
+    put:
+      consumes:
+      - application/json
+      description: Endpoint untuk mengubah informasi jadwal pertandingan berdasarkan
+        ID
+      parameters:
+      - description: Match ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data Pembaruan Pertandingan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.Match'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mengubah Jadwal Pertandingan
+      tags:
+      - Matches
+  /matches/{id}/result:
+    post:
+      consumes:
+      - application/json
+      description: Endpoint untuk memasukkan skor akhir dan rincian pencetak gol,
+        mengubah status menjadi selesai
+      parameters:
+      - description: Match ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data Laporan Pertandingan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.MatchResultInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Melaporkan Hasil Pertandingan
+      tags:
+      - Matches
+  /players:
+    get:
+      consumes:
+      - application/json
+      description: Endpoint untuk mengambil semua data pemain beserta filter dan pagination
+      parameters:
+      - description: Page number
+        in: query
+        name: page
+        type: integer
+      - description: Limit per page
+        in: query
+        name: limit
+        type: integer
+      - description: Filter berdasarkan ID Tim
+        in: query
+        name: team_id
+        type: integer
+      - description: Filter berdasarkan ID Posisi
+        in: query
+        name: position_id
+        type: integer
+      - description: Filter berdasarkan Nama Pemain
+        in: query
+        name: name
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mengambil Daftar Pemain
+      tags:
+      - Players
+    post:
+      consumes:
+      - application/json
+      description: Endpoint untuk menambahkan pemain sepak bola ke dalam tim
+      parameters:
+      - description: Data Pemain
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.Player'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mendaftarkan Pemain Baru
+      tags:
+      - Players
+  /players/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Endpoint untuk menghapus pemain dengan menyertakan ID alasan penghapusan
+      parameters:
+      - description: Player ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Alasan Penghapusan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.DeletePlayerInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Menghapus Pemain (Soft Delete)
+      tags:
+      - Players
+    put:
+      consumes:
+      - application/json
+      description: Endpoint untuk mengubah informasi pemain berdasarkan ID
+      parameters:
+      - description: Player ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data Pembaruan Pemain
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.Player'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mengubah Data Pemain
+      tags:
+      - Players
+  /players/{id}/restore:
+    put:
+      consumes:
+      - application/json
+      description: Endpoint untuk mengaktifkan kembali pemain yang telah dihapus (soft
+        delete)
+      parameters:
+      - description: Player ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Restore Pemain Terhapus
+      tags:
+      - Players
+  /reports/matches:
+    get:
+      consumes:
+      - application/json
+      description: Endpoint untuk mengambil rekapitulasi data hasil pertandingan lengkap
+        dengan filter dan pagination
+      parameters:
+      - description: Page number
+        in: query
+        name: page
+        type: integer
+      - description: Limit per page
+        in: query
+        name: limit
+        type: integer
+      - description: Filter berdasarkan nama tim home
+        in: query
+        name: tim_home
+        type: string
+      - description: Filter berdasarkan nama tim away
+        in: query
+        name: tim_away
+        type: string
+      - description: 'Filter berdasarkan status akhir pertandingan (misal: Draw, Persija
+          Menang)'
+        in: query
+        name: status_akhir
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mengambil Laporan Hasil Pertandingan
+      tags:
+      - Reports
+  /teams:
+    get:
+      consumes:
+      - application/json
+      description: Endpoint untuk mengambil semua data tim beserta filter dan pagination
+      parameters:
+      - description: Page number
+        in: query
+        name: page
+        type: integer
+      - description: Limit per page
+        in: query
+        name: limit
+        type: integer
+      - description: Filter by team name
+        in: query
+        name: name
+        type: string
+      - description: Filter by headquarter city
+        in: query
+        name: city
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mengambil Daftar Tim
+      tags:
+      - Teams
+    post:
+      consumes:
+      - application/json
+      description: Endpoint untuk menambahkan tim sepak bola
+      parameters:
+      - description: Data Tim
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.Team'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mendaftarkan Tim Baru
+      tags:
+      - Teams
+  /teams/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Endpoint untuk menghapus tim dengan menyertakan ID alasan penghapusan
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Alasan Penghapusan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.DeleteTeamInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Menghapus Tim (Soft Delete)
+      tags:
+      - Teams
+    put:
+      consumes:
+      - application/json
+      description: Endpoint untuk mengubah informasi tim berdasarkan ID
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data Pembaruan Tim
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.Team'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mengubah Data Tim
+      tags:
+      - Teams
+  /teams/{id}/restore:
+    put:
+      consumes:
+      - application/json
+      description: Endpoint untuk mengaktifkan kembali tim yang telah dihapus (soft
+        delete)
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Restore Tim Terhapus
+      tags:
+      - Teams
+securityDefinitions:
+  BearerAuth:
+    description: 'Masukkan token JWT Anda dengan format: Bearer <token_anda>'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

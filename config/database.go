@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+
 	"xyz_api/models"
 
 	"gorm.io/driver/mysql"
@@ -12,7 +13,7 @@ import (
 
 var DB *gorm.DB
 
-func ConnectDatabase() {
+func ConnectDB() {
 	dbUser := os.Getenv("DB_USER")
 	dbPass := os.Getenv("DB_PASS")
 	dbHost := os.Getenv("DB_HOST")
@@ -20,19 +21,28 @@ func ConnectDatabase() {
 	dbName := os.Getenv("DB_NAME")
 
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		dbUser, dbPass, dbHost, dbPort, dbName,
-	)
+		dbUser, dbPass, dbHost, dbPort, dbName)
 
 	database, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	if err != nil {
-		log.Fatal("Gagal terkoneksi ke database! Error: ", err)
+		log.Fatal("Gagal terhubung ke database: ", err)
 	}
 
-	err = database.AutoMigrate(&models.Team{}, &models.Player{}, &models.Match{}, &models.Goal{}, &models.User{})
+	err = database.AutoMigrate(
+		&models.Team{},
+		&models.Player{},
+		&models.MatchStatus{},
+		&models.MatchReasonDelete{},
+		&models.Match{},
+		&models.Goal{},
+		&models.User{},
+	)
 	if err != nil {
 		log.Fatal("Gagal migrasi database: ", err)
 	}
 
+	SeedAll(database)
+
 	DB = database
-	log.Println("Database berhasil terkoneksi!")
+	fmt.Println("Database terkoneksi dan berhasil di-migrate!")
 }

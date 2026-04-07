@@ -18,6 +18,18 @@ type AuthInput struct {
 	Password string `json:"password" binding:"required"`
 }
 
+// Register godoc
+// @Summary Mendaftarkan Akun Admin Baru
+// @Description Endpoint untuk membuat akun admin baru yang akan digunakan untuk login
+// @Tags Authentication
+// @Accept json
+// @Produce json
+// @Param request body AuthInput true "Username & Password"
+// @Success 201 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
+// @Failure 409 {object} map[string]interface{}
+// @Failure 500 {object} map[string]interface{}
+// @Router /auth/register [post]
 func Register(c *gin.Context) {
 	var input AuthInput
 
@@ -45,6 +57,18 @@ func Register(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"status": "1", "message": "Akun admin berhasil dibuat. Silakan login."})
 }
 
+// Login godoc
+// @Summary Login Admin
+// @Description Endpoint untuk login dan mendapatkan JWT Token
+// @Tags Authentication
+// @Accept json
+// @Produce json
+// @Param request body AuthInput true "Username & Password"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
+// @Failure 401 {object} map[string]interface{}
+// @Failure 500 {object} map[string]interface{}
+// @Router /auth/login [post]
 func Login(c *gin.Context) {
 	var input AuthInput
 

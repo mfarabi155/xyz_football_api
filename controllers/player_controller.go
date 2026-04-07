@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"xyz_api/config"
@@ -10,16 +11,24 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func isValidPosition(pos string) bool {
-	validPositions := []string{"penyerang", "gelandang", "bertahan", "penjaga gawang"}
-	for _, p := range validPositions {
-		if strings.ToLower(pos) == p {
-			return true
-		}
-	}
-	return false
+type DeletePlayerInput struct {
+	ReasonDeleteID uint `json:"id_reason" binding:"required"`
 }
 
+// CreatePlayer godoc
+// @Summary Mendaftarkan Pemain Baru
+// @Description Endpoint untuk menambahkan pemain sepak bola ke dalam tim
+// @Tags Players
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body models.Player true "Data Pemain"
+// @Success 201 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Failure 409 {object} map[string]interface{}
+// @Failure 500 {object} map[string]interface{}
+// @Router /players [post]
 func CreatePlayer(c *gin.Context) {
 	var player models.Player
 
@@ -28,20 +37,18 @@ func CreatePlayer(c *gin.Context) {
 		return
 	}
 
-	// Validasi Posisi
-	if !isValidPosition(player.Position) {
-		c.JSON(http.StatusBadRequest, gin.H{"status": "0", "error": "Posisi tidak valid. Pilih: penyerang, gelandang, bertahan, atau penjaga gawang"})
+	var position models.PlayerPosition
+	if err := config.DB.First(&position, player.PositionID).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"status": "0", "error": "ID Posisi tidak valid"})
 		return
 	}
 
-	// Cek apakah Team yang dituju ada
 	var team models.Team
 	if err := config.DB.First(&team, player.TeamID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"status": "0", "error": "Tim dengan ID tersebut tidak ditemukan"})
 		return
 	}
 
-	// Simpan data (jika nomor punggung duplikat di tim yang sama, GORM akan mengembalikan error karena uniqueIndex)
 	if err := config.DB.Create(&player).Error; err != nil {
 		if strings.Contains(err.Error(), "Duplicate entry") {
 			c.JSON(http.StatusConflict, gin.H{"status": "0", "error": "Nomor punggung sudah digunakan oleh pemain lain di tim ini"})
@@ -58,21 +65,101 @@ func CreatePlayer(c *gin.Context) {
 	})
 }
 
+// GetPlayers godoc
+// @Summary Mengambil Daftar Pemain
+// @Description Endpoint untuk mengambil semua data pemain beserta filter dan pagination
+// @Tags Players
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param page query int false "Page number"
+// @Param limit query int false "Limit per page"
+// @Param team_id query int false "Filter berdasarkan ID Tim"
+// @Param position_id query int false "Filter berdasarkan ID Posisi"
+// @Param name query string false "Filter berdasarkan Nama Pemain"
+// @Success 200 {object} map[string]interface{}
+// @Failure 500 {object} map[string]interface{}
+// @Router /players [get]
 func GetPlayers(c *gin.Context) {
 	var players []models.Player
+	var totalData int64
 
-	if err := config.DB.Preload("Team").Find(&players).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"status": "0", "error": "Gagal mengambil data pemain"})
+	pageStr := c.DefaultQuery("page", "1")
+	limitStr := c.DefaultQuery("limit", "10")
+	page, errPage := strconv.Atoi(pageStr)
+	limit, errLimit := strconv.Atoi(limitStr)
+
+	if errPage != nil || page < 1 {
+		page = 1
+	}
+	if errLimit != nil || limit < 1 {
+		limit = 10
+	}
+
+	offset := (page - 1) * limit
+
+	teamID := c.Query("team_id")
+	positionID := c.Query("position_id")
+	name := c.Query("name")
+
+	query := config.DB.Model(&models.Player{})
+
+	if teamID != "" {
+		query = query.Where("team_id = ?", teamID)
+	}
+	if positionID != "" {
+		query = query.Where("position_id = ?", positionID)
+	}
+	if name != "" {
+		query = query.Where("name LIKE ?", "%"+name+"%")
+	}
+
+	query.Count(&totalData)
+
+	if err := query.Preload("Team").
+		Preload("Position").
+		Preload("ReasonDelete").
+		Limit(limit).
+		Offset(offset).
+		Order("name ASC").
+		Find(&players).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"status": "0",
+			"error":  "Gagal mengambil data pemain",
+		})
 		return
 	}
+
+	totalPages := int((totalData + int64(limit) - 1) / int64(limit))
 
 	c.JSON(http.StatusOK, gin.H{
 		"status":  "1",
 		"message": "Berhasil mengambil data pemain",
 		"data":    players,
+		"meta": gin.H{
+			"total_data":     totalData,
+			"total_pages":    totalPages,
+			"current_page":   page,
+			"limit_per_page": limit,
+		},
 	})
 }
 
+// UpdatePlayer godoc
+// @Summary Mengubah Data Pemain
+// @Description Endpoint untuk mengubah informasi pemain berdasarkan ID
+// @Tags Players
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Player ID"
+// @Param request body models.Player true "Data Pembaruan Pemain"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Failure 409 {object} map[string]interface{}
+// @Failure 500 {object} map[string]interface{}
+// @Router /players/{id} [put]
 func UpdatePlayer(c *gin.Context) {
 	id := c.Param("id")
 	var player models.Player
@@ -88,9 +175,12 @@ func UpdatePlayer(c *gin.Context) {
 		return
 	}
 
-	if input.Position != "" && !isValidPosition(input.Position) {
-		c.JSON(http.StatusBadRequest, gin.H{"status": "0", "error": "Posisi tidak valid. Pilih: penyerang, gelandang, bertahan, atau penjaga gawang"})
-		return
+	if input.PositionID != 0 {
+		var position models.PlayerPosition
+		if err := config.DB.First(&position, input.PositionID).Error; err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"status": "0", "error": "ID Posisi baru tidak valid"})
+			return
+		}
 	}
 
 	if input.TeamID != 0 && input.TeamID != player.TeamID {
@@ -101,7 +191,6 @@ func UpdatePlayer(c *gin.Context) {
 		}
 	}
 
-	// Update data
 	if err := config.DB.Model(&player).Updates(input).Error; err != nil {
 		if strings.Contains(err.Error(), "Duplicate entry") {
 			c.JSON(http.StatusConflict, gin.H{"status": "0", "error": "Nomor punggung sudah digunakan oleh pemain lain di tim ini"})
@@ -118,19 +207,108 @@ func UpdatePlayer(c *gin.Context) {
 	})
 }
 
+// DeletePlayer godoc
+// @Summary Menghapus Pemain (Soft Delete)
+// @Description Endpoint untuk menghapus pemain dengan menyertakan ID alasan penghapusan
+// @Tags Players
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Player ID"
+// @Param request body DeletePlayerInput true "Alasan Penghapusan"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Failure 500 {object} map[string]interface{}
+// @Router /players/{id} [delete]
 func DeletePlayer(c *gin.Context) {
 	id := c.Param("id")
 	var player models.Player
+
+	var input DeletePlayerInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"status": "0", "error": "Harap sertakan id_reason untuk menghapus pemain"})
+		return
+	}
 
 	if err := config.DB.First(&player, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"status": "0", "error": "Pemain tidak ditemukan"})
 		return
 	}
 
-	if err := config.DB.Delete(&player).Error; err != nil {
+	var reason models.PlayerReasonDelete
+	if err := config.DB.First(&reason, input.ReasonDeleteID).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"status": "0", "error": "ID Alasan penghapusan tidak valid"})
+		return
+	}
+
+	tx := config.DB.Begin()
+
+	if err := tx.Model(&player).Update("reason_delete_id", input.ReasonDeleteID).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"status": "0", "error": "Gagal menyimpan alasan penghapusan"})
+		return
+	}
+
+	if err := tx.Delete(&player).Error; err != nil {
+		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"status": "0", "error": "Gagal menghapus data pemain"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"status": "1", "message": "Pemain berhasil dihapus (Soft Delete)"})
+	tx.Commit()
+
+	c.JSON(http.StatusOK, gin.H{
+		"status":  "1",
+		"message": "Pemain berhasil dihapus karena: " + reason.Reason,
+	})
+}
+
+// RestorePlayer godoc
+// @Summary Restore Pemain Terhapus
+// @Description Endpoint untuk mengaktifkan kembali pemain yang telah dihapus (soft delete)
+// @Tags Players
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Player ID"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Failure 500 {object} map[string]interface{}
+// @Router /players/{id}/restore [put]
+func RestorePlayer(c *gin.Context) {
+	id := c.Param("id")
+	var player models.Player
+
+	if err := config.DB.Unscoped().Where("id = ?", id).First(&player).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"status": "0", "error": "Pemain tidak ditemukan di kotak sampah"})
+		return
+	}
+
+	if !player.DeletedAt.Valid {
+		c.JSON(http.StatusBadRequest, gin.H{"status": "0", "error": "Pemain ini berstatus aktif dan tidak perlu di-restore"})
+		return
+	}
+
+	tx := config.DB.Begin()
+
+	if err := tx.Unscoped().Model(&player).Update("deleted_at", nil).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"status": "0", "error": "Gagal me-restore pemain"})
+		return
+	}
+
+	if err := tx.Model(&player).Update("reason_delete_id", nil).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"status": "0", "error": "Gagal membersihkan histori alasan penghapusan"})
+		return
+	}
+
+	tx.Commit()
+
+	c.JSON(http.StatusOK, gin.H{
+		"status":  "1",
+		"message": "Pemain berhasil dikembalikan menjadi aktif",
+	})
 }
